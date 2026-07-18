@@ -46,23 +46,4 @@ namespace Simulation.GOAP
             }
         }
     }
-
-    public class ActionFactory
-    {
-        private readonly Dictionary<string, AgentAction> actions = new Dictionary<string, AgentAction>();
-
-        public void Add(AgentAction action)
-        {
-            actions[action.Name] = action;
-        }
-
-        public AgentAction Get(string name)
-        {
-            if (actions.TryGetValue(name, out var action))
-            {
-                return action;
-            }
-            throw new KeyNotFoundException($"AgentAction with name '{name}' not found.");
-        }
-    }
 }
