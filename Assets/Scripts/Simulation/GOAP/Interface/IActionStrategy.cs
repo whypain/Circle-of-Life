@@ -6,5 +6,6 @@ namespace Simulation.GOAP
         void Start();
         void Update(float deltaTime);
         void Stop();
+        bool IsComplete();
     }
 }

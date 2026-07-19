@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -8,16 +7,16 @@ namespace Simulation.GOAP
     {
         public string Name { get; private set; }
         public float Priority { get; set; } = 0;
-        public Dictionary<string, Belief> Preconditions { get; private set; }
-        public Belief DesiredEffect { get; private set; }
+        public Dictionary<string, Condition> Preconditions { get; private set; }
+        public Condition DesiredEffect { get; private set; }
         public bool Expected { get; private set; }
 
-        public bool IsComplete => DesiredEffect.IsSatisfied;
+        public bool IsComplete => DesiredEffect == null || DesiredEffect.IsSatisfied;
         public bool CanAchieve => Preconditions == null || Preconditions.Values.All(p => p.IsSatisfied);
 
         public Goal()
         {
-            Preconditions = new Dictionary<string, Belief>();
+            Preconditions = null;
             DesiredEffect = null;
         }
 
@@ -33,17 +32,18 @@ namespace Simulation.GOAP
 
             public Builder AddPrecondition(WorldState state, bool expected)
             {
-                goal.Preconditions.TryAdd(state.Name, new Belief(state, expected));
+                goal.Preconditions ??= new Dictionary<string, Condition>();
+                goal.Preconditions.TryAdd(state.Name, new Condition(state, expected));
                 return this;
             }
 
             public Builder SetDesiredEffect(WorldState effect, bool expected)
             {
-                goal.DesiredEffect = new Belief(effect, expected);
+                goal.DesiredEffect = new Condition(effect, expected);
                 return this;
             }
 
-            public Builder SetPriority(int priority)
+            public Builder SetPriority(float priority)
             {
                 goal.Priority = priority;
                 return this;

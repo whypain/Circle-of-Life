@@ -4,14 +4,14 @@ using System.Linq;
 
 namespace Simulation.GOAP
 {
-    public class Belief
+    public class Condition
     {
         public string Name;
         public WorldState State { get; private set; }
         public bool Expected { get; private set; }
         public bool IsSatisfied => State.Evaluate() == Expected;
 
-        public Belief(WorldState state, bool expected)
+        public Condition(WorldState state, bool expected)
         {
             State = state;
             Expected = expected;
@@ -20,7 +20,7 @@ namespace Simulation.GOAP
 
         public override bool Equals(object obj)
         {
-            if (obj is Belief other)
+            if (obj is Condition other)
             {
                 return State.Equals(other.State) && Expected == other.Expected;
             }
@@ -33,20 +33,32 @@ namespace Simulation.GOAP
         }
     }
 
+    public class ActionNode
+    {
+        public AgentAction Action { get; private set; }
+        public ActionNode Parent { get; private set; }
+
+        public ActionNode(AgentAction action, ActionNode parent)
+        {
+            Action = action;
+            Parent = parent;
+        }
+    }
+
     public class AgentAction
     {
         public string Name { get; private set; }
-        public Dictionary<string, Belief> Precondition { get; private set; }
-        public Belief Effect { get; private set; }
+        public Dictionary<string, Condition> Precondition { get; private set; }
+        public Condition Effect { get; private set; }
         public float Cost;
         public bool CanPerform => Precondition == null || Precondition.Values.All(p => p.IsSatisfied);
-        public bool IsCompleted => Effect.IsSatisfied;
+        public bool IsCompleted => Effect == null || Effect.IsSatisfied || strategy.IsComplete();
 
         private IActionStrategy strategy;
 
         public AgentAction()
         {
-            this.Precondition = new Dictionary<string, Belief>();
+            this.Precondition = null;
             this.Effect = null;
         }
 
@@ -67,13 +79,14 @@ namespace Simulation.GOAP
 
             public Builder WithPrecondition(WorldState state, bool expected)
             {
-                action.Precondition.TryAdd(state.Name, new Belief(state, expected));
+                action.Precondition ??= new Dictionary<string, Condition>();
+                action.Precondition.TryAdd(state.Name, new Condition(state, expected));
                 return this;
             }
 
             public Builder WithEffect(WorldState state, bool expected)
             {
-                action.Effect = new Belief(state, expected);
+                action.Effect = new Condition(state, expected);
                 return this;
             }
 

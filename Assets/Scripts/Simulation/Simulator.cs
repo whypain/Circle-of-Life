@@ -34,6 +34,7 @@ namespace Simulation.Creature
 
             PlanActionForAnimalsNeedingPlanning();
         }
+
         private void PlanActionForAnimalsNeedingPlanning()
         {
             while (agentsNeedingPlanning.Count > 0)
@@ -46,11 +47,10 @@ namespace Simulation.Creature
         private void PlanActionForAgent(IAgent agent)
         {
             HashSet<Goal> achievableGoals = agent.Goals;
-            if (agent.LastGoal != null)
-            {
-                var lastGoal = achievableGoals.FirstOrDefault(g => g == agent.LastGoal);
-                lastGoal.Priority -= 0.1f;
-            }
+
+            // prefer new action and goals to prevent repetitive behavior
+            if (agent.LastGoal != null) { agent.LastGoal.Priority -= 0.01f; }
+            if (agent.LastAction != null) { agent.LastAction.Cost += 0.01f; }
 
             achievableGoals = achievableGoals
                 .Where(g => g.CanAchieve && !g.IsComplete)
@@ -65,8 +65,8 @@ namespace Simulation.Creature
 
             foreach (var potentialGoal in achievableGoals)
             {
-                Stack<AgentAction> actionPlan = new Stack<AgentAction>();
-                actionPlan = FindAction(potentialGoal.DesiredEffect, agent.Actions, ref actionPlan);
+                Queue<AgentAction> actionPlan = new Queue<AgentAction>();
+                actionPlan = Plan(potentialGoal.DesiredEffect, agent.Actions);
 
                 if (actionPlan.Count > 0)
                 {
@@ -81,41 +81,64 @@ namespace Simulation.Creature
 
         }
 
-        private Stack<AgentAction> FindAction(Belief desiredEffect, HashSet<AgentAction> availableActions, ref Stack<AgentAction> actionPlan)
+        private Queue<AgentAction> Plan(Condition desiredEffect, HashSet<AgentAction> availableActions)
         {
-            HashSet<AgentAction> validActions = new HashSet<AgentAction>();
-            Debug.Log($"Finding action for desired effect: {desiredEffect.Name}");
-            foreach (var action in availableActions)
+            ActionNode node = PlanRecursive(null, desiredEffect, availableActions);
+            var actionPlan = new Queue<AgentAction>();
+
+            while (node != null)
             {
-                Debug.Log($"Checking action: {action.Name} | {(desiredEffect.Equals(action.Effect) ? "valid" : "invalid")} | CanPerform: {action.CanPerform}");
-                if (desiredEffect.Equals(action.Effect))
-                {
-                    validActions.Add(action);
-                }
+                actionPlan.Enqueue(node.Action);
+                node = node.Parent;
             }
 
-            validActions = validActions.OrderBy(a => a.Cost).ToHashSet();
-            foreach (var action in validActions)
+            return actionPlan;
+        }
+
+        private ActionNode PlanRecursive(ActionNode parentNode, Condition missingCondition, HashSet<AgentAction> availableActions)
+        {
+            Debug.Log($"Finding action for desired effect: {missingCondition.Name} = {missingCondition.Expected}");
+
+            HashSet<AgentAction> actions = GetActionSatisfying(missingCondition, availableActions);
+            foreach (var action in actions)
             {
+                ActionNode newNode = new ActionNode(action, parentNode);
                 if (action.CanPerform)
                 {
-                    actionPlan.Push(action);
+                    Debug.Log($"Action {action.Name} can be performed to satisfy {missingCondition.Name}");
+                    return newNode;
                 }
                 else
                 {
-                    var missingPreconditions = action.Precondition
-                        .Where(p => !p.Value.IsSatisfied)
-                        .ToDictionary(p => p.Key, p => p.Value);
-
-                    foreach (var missingPrecondition in missingPreconditions)
+                    var unmetConditions = action.Precondition.Values.Where(p => !p.IsSatisfied).ToList();
+                    foreach (var condition in unmetConditions)
                     {
-                        actionPlan.Push(action);
-                        FindAction(missingPrecondition.Value, availableActions, ref actionPlan);
+                        ActionNode completedNode = PlanRecursive(newNode, condition, availableActions);
+
+                        return completedNode;
                     }
                 }
             }
 
-            return actionPlan;
+            return null;
+        }
+
+        private HashSet<AgentAction> GetActionSatisfying(Condition desiredEffect, HashSet<AgentAction> availableActions)
+        {
+            return availableActions
+                .Where(a => desiredEffect.Equals(a.Effect))
+                .OrderBy(a => GetHeuristicCost(a))
+                .ToHashSet();
+        }
+
+        private float GetHeuristicCost(AgentAction action)
+        {
+            float cost = action.Cost;
+            if (action.Precondition != null)
+            {
+                cost += action.Precondition.Count(p => !p.Value.IsSatisfied);
+            }
+            return cost;
         }
     }
 }

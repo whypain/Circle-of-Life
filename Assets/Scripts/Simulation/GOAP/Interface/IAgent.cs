@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEditor.Animations;
 using UnityEngine;
@@ -15,10 +14,11 @@ namespace Simulation.GOAP
         Goal LastGoal { get; }
         HashSet<Goal> Goals { get; }
         HashSet<AgentAction> Actions { get; }
-        Stack<AgentAction> ActionPlan { get; }
+        Queue<AgentAction> ActionPlan { get; }
         AgentAction CurrAction { get; }
+        AgentAction LastAction { get; }
 
         void Tick(float deltaTime);
-        void SetCurrentGoal(Goal goal, Stack<AgentAction> plan);
+        void SetCurrentGoal(Goal goal, Queue<AgentAction> plan);
     }
 }

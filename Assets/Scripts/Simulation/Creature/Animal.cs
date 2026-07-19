@@ -23,32 +23,24 @@ namespace Simulation.Creature
         public ITarget Target { get; private set; }
         public Vector3 LastKnownTargetPosition { get; private set; }
 
-        public WorldStateFactory WorldStates => worldStates;
-        public HashSet<AgentAction> Actions => actions;
-        public HashSet<Goal> Goals => goals;
-        public Goal CurrGoal => currGoal;
-        public Goal LastGoal => lastGoal;
-        public AgentAction CurrAction => currAction;
-        public Stack<AgentAction> ActionPlan => actionPlan;
+        public WorldStateFactory WorldStates { get; private set; }
+        public HashSet<AgentAction> Actions { get; private set; }
+        public HashSet<Goal> Goals { get; private set; }
+        public Goal CurrGoal { get; private set; }
+        public Goal LastGoal { get; private set; }
+        public AgentAction CurrAction { get; private set; }
+        public AgentAction LastAction { get; private set; }
+        public Queue<AgentAction> ActionPlan { get; private set; } = new Queue<AgentAction>();
 
         public AnimatorController animControl => null;
 
-        private WorldStateFactory worldStates;
         private bool isHungry;
         private bool isThirsty;
         private bool isStressed;
         private bool isInDanger;
-
-        private Goal currGoal;
-        private Goal lastGoal;
-        private AgentAction currAction;
         private bool hasTarget;
-        private Vector3 targetPosition;
 
-        private HashSet<Goal> goals;
-        private HashSet<AgentAction> actions;
         private ISensor<ITarget> targetSensor;
-        private Stack<AgentAction> actionPlan = new Stack<AgentAction>();
 
         private void Awake()
         {
@@ -63,14 +55,14 @@ namespace Simulation.Creature
             SimulatorMono.Instance?.RegisterAnimal(this);
         }
 
-        public void SetCurrentGoal(Goal goal, Stack<AgentAction> plan)
+        public void SetCurrentGoal(Goal goal, Queue<AgentAction> plan)
         {
-            if (currGoal != null && currGoal != goal)
+            if (CurrGoal != null && CurrGoal != goal)
             {
-                lastGoal = currGoal;
+                LastGoal = CurrGoal;
             }
-            currGoal = goal;
-            actionPlan = plan;
+            CurrGoal = goal;
+            ActionPlan = plan;
         }
 
         public void Tick(float deltaTime)
@@ -83,28 +75,29 @@ namespace Simulation.Creature
 
         private void UpdateAction(float deltaTime)
         {
-            if (currAction == null && actionPlan.Count > 0)
+            if (CurrAction == null && ActionPlan.Count > 0)
             {
-                currAction = actionPlan.Pop();
-                currAction.Initialize(this);
-                currAction.Start();
+                CurrAction = ActionPlan.Dequeue();
+                CurrAction.Initialize(this);
+                CurrAction.Start();
             }
 
-            if (currAction != null)
+            if (CurrAction != null)
             {
-                currAction.Update(deltaTime);
+                CurrAction.Update(deltaTime);
 
-                if (currAction.IsCompleted)
+                if (CurrAction.IsCompleted)
                 {
-                    currAction.Stop();
-                    currAction = null;
+                    LastAction = CurrAction;
+                    CurrAction.Stop();
+                    CurrAction = null;
+                    HasStatesChanged = true; // Mark state change to trigger re-planning
                 }
             }
 
-            if (currGoal != null && currGoal.IsComplete)
+            if (CurrGoal != null && CurrGoal.IsComplete)
             {
-                Debug.Log($"Animal {name} has completed its goal: {currGoal.Name}");
-                currGoal = null;
+                CurrGoal = null;
             }
         }
 
@@ -130,11 +123,11 @@ namespace Simulation.Creature
             bool prevIsInDanger = isInDanger;
             bool prevHasTarget = hasTarget;
 
-            isHungry = worldStates.Get("IsHungry").Evaluate();
-            isThirsty = worldStates.Get("IsThirsty").Evaluate();
-            isStressed = worldStates.Get("IsStressed").Evaluate();
-            isInDanger = worldStates.Get("IsInDanger").Evaluate();
-            hasTarget = worldStates.Get("HasTarget").Evaluate();
+            isHungry = WorldStates.Get("IsHungry").Evaluate();
+            isThirsty = WorldStates.Get("IsThirsty").Evaluate();
+            isStressed = WorldStates.Get("IsStressed").Evaluate();
+            isInDanger = WorldStates.Get("IsInDanger").Evaluate();
+            hasTarget = WorldStates.Get("HasTarget").Evaluate();
 
             HasStatesChanged = (prevIsHungry != isHungry) ||
                                (prevIsThirsty != isThirsty) ||
@@ -150,37 +143,43 @@ namespace Simulation.Creature
 
         private void SetupWorldStates()
         {
-            worldStates = new WorldStateFactory();
-            worldStates.Add("IsHungry", () => hunger > 0.5f);
-            worldStates.Add("IsThirsty", () => thirst > 0.5f);
-            worldStates.Add("IsStressed", () => stress > 0.5f);
-            worldStates.Add("IsInDanger", () => danger > 0.5f);
-            worldStates.Add("HasTarget", () => Target != null);
-            worldStates.Add("IsNearTarget", () => Target != null && Vector3.Distance(transform.position, Target.transform.position) < 5f);
+            WorldStates = new WorldStateFactory();
+            WorldStates.Add("Nothing", () => true);
+            WorldStates.Add("IsHungry", () => hunger > 0.5f);
+            WorldStates.Add("IsThirsty", () => thirst > 0.5f);
+            WorldStates.Add("IsStressed", () => stress > 0.5f);
+            WorldStates.Add("IsInDanger", () => danger > 0.5f);
+            WorldStates.Add("HasTarget", () => Target != null);
+            WorldStates.Add("IsNearTarget", () => Target != null && Vector3.Distance(transform.position, Target.transform.position) < 5f);
         }
 
         private void SetupGoals()
         {
-            goals = new HashSet<Goal>
+            Goals = new HashSet<Goal>
             {
+                new Goal.Builder("Chill")
+                    .AddPrecondition(WorldStates.Get("Nothing"), true)
+                    .SetDesiredEffect(WorldStates.Get("Nothing"), false)
+                    .SetPriority(0.5f)
+                    .Build(),
                 new Goal.Builder("GetFood")
-                    .AddPrecondition(worldStates.Get("IsHungry"), true)
-                    .SetDesiredEffect(worldStates.Get("IsHungry"), false)
+                    .AddPrecondition(WorldStates.Get("IsHungry"), true)
+                    .SetDesiredEffect(WorldStates.Get("IsHungry"), false)
                     .SetPriority(1)
                     .Build(),
                 new Goal.Builder("GetWater")
-                    .AddPrecondition(worldStates.Get("IsThirsty"), true)
-                    .SetDesiredEffect(worldStates.Get("IsThirsty"), false)
+                    .AddPrecondition(WorldStates.Get("IsThirsty"), true)
+                    .SetDesiredEffect(WorldStates.Get("IsThirsty"), false)
                     .SetPriority(1)
                     .Build(),
                 new Goal.Builder("GetRest")
-                    .AddPrecondition(worldStates.Get("IsStressed"), true)
-                    .SetDesiredEffect(worldStates.Get("IsStressed"), false)
+                    .AddPrecondition(WorldStates.Get("IsStressed"), true)
+                    .SetDesiredEffect(WorldStates.Get("IsStressed"), false)
                     .SetPriority(1)
                     .Build(),
                 new Goal.Builder("AvoidDanger")
-                    .AddPrecondition(worldStates.Get("IsInDanger"), true)
-                    .SetDesiredEffect(worldStates.Get("IsInDanger"), false)
+                    .AddPrecondition(WorldStates.Get("IsInDanger"), true)
+                    .SetDesiredEffect(WorldStates.Get("IsInDanger"), false)
                     .SetPriority(2)
                     .Build(),
             };
@@ -188,52 +187,65 @@ namespace Simulation.Creature
 
         private void SetupActions()
         {
-            actions = new HashSet<AgentAction>
+            Actions = new HashSet<AgentAction>
             {
                 new AgentAction.Builder("EatFood")
-                    .WithPrecondition(worldStates.Get("IsNearTarget"), true)
-                    .WithPrecondition(worldStates.Get("IsInDanger"), false)
-                    .WithPrecondition(worldStates.Get("IsHungry"), true)
-                    .WithEffect(worldStates.Get("IsHungry"), false)
+                    .WithPrecondition(WorldStates.Get("IsNearTarget"), true)
+                    .WithPrecondition(WorldStates.Get("IsInDanger"), false)
+                    .WithPrecondition(WorldStates.Get("IsHungry"), true)
+                    .WithEffect(WorldStates.Get("IsHungry"), false)
                     .WithStrategy(new DebugLogStrategy("Eating food..."))
                     .WithCost(1f)
                     .Build(),
 
                 new AgentAction.Builder("Flee")
-                    .WithPrecondition(worldStates.Get("IsInDanger"), true)
-                    .WithEffect(worldStates.Get("IsInDanger"), false)
+                    .WithPrecondition(WorldStates.Get("IsInDanger"), true)
+                    .WithEffect(WorldStates.Get("IsInDanger"), false)
                     .WithStrategy(new DebugLogStrategy("Fleeing from predator..."))
                     .WithCost(2f)
                     .Build(),
 
                 new AgentAction.Builder("ApproachTarget")
-                    .WithPrecondition(worldStates.Get("HasTarget"), true)
-                    .WithEffect(worldStates.Get("IsNearTarget"), true)
+                    .WithPrecondition(WorldStates.Get("HasTarget"), true)
+                    .WithEffect(WorldStates.Get("IsNearTarget"), true)
                     .WithStrategy(new DebugLogStrategy("Approaching target..."))
                     .WithCost(1f)
                     .Build(),
 
                 new AgentAction.Builder("DrinkWater")
-                    .WithPrecondition(worldStates.Get("IsThirsty"), true)
-                    .WithPrecondition(worldStates.Get("IsNearTarget"), true)
-                    .WithEffect(worldStates.Get("IsThirsty"), false)
+                    .WithPrecondition(WorldStates.Get("IsThirsty"), true)
+                    .WithPrecondition(WorldStates.Get("IsNearTarget"), true)
+                    .WithEffect(WorldStates.Get("IsThirsty"), false)
                     .WithStrategy(new DebugLogStrategy("Drinking water..."))
                     .WithCost(1f)
                     .Build(),
 
                 new AgentAction.Builder("Rest")
-                    .WithPrecondition(worldStates.Get("IsStressed"), true)
-                    .WithPrecondition(worldStates.Get("IsInDanger"), false)
-                    .WithEffect(worldStates.Get("IsStressed"), false)
+                    .WithPrecondition(WorldStates.Get("IsStressed"), true)
+                    .WithPrecondition(WorldStates.Get("IsInDanger"), false)
+                    .WithEffect(WorldStates.Get("IsStressed"), false)
                     .WithStrategy(new DebugLogStrategy("Resting..."))
                     .WithCost(1f)
                     .Build(),
 
                 new AgentAction.Builder("SearchForTarget")
-                    .WithPrecondition(worldStates.Get("HasTarget"), false)
-                    .WithEffect(worldStates.Get("HasTarget"), true)
+                    .WithPrecondition(WorldStates.Get("HasTarget"), false)
+                    .WithEffect(WorldStates.Get("HasTarget"), true)
                     .WithStrategy(new DebugLogStrategy("Searching for target..."))
                     .WithCost(1f)
+                    .Build(),
+
+                new AgentAction.Builder("Wander")
+                    .WithPrecondition(WorldStates.Get("IsInDanger"), false)
+                    .WithEffect(WorldStates.Get("Nothing"), false)
+                    .WithStrategy(new DebugLogStrategy("Wandering..."))
+                    .WithCost(0.5f)
+                    .Build(),
+
+                new AgentAction.Builder("LookAround")
+                    .WithEffect(WorldStates.Get("Nothing"), false)
+                    .WithStrategy(new DebugLogStrategy("Looking around..."))
+                    .WithCost(0.5f)
                     .Build(),
             };
         }

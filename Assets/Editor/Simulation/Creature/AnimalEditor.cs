@@ -1,6 +1,5 @@
 using UnityEditor;
 using Simulation.Creature;
-using UnityEngine;
 
 namespace Editor.Simulation.Creature
 {
