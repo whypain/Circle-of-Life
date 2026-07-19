@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Simulation.GOAP
 {
@@ -25,6 +26,12 @@ namespace Simulation.GOAP
             worldStates[name] = state;
         }
 
+        public void AddIsInRangeState(string name, Vector3 origin, Vector3 position, float range)
+        {
+            var state = new WorldState(name, () => Vector3.Distance(origin, position) < range);
+            worldStates[name] = state;
+        }
+
         public WorldState Get(string name)
         {
             if (worldStates.TryGetValue(name, out var state))
@@ -33,5 +40,7 @@ namespace Simulation.GOAP
             }
             throw new KeyNotFoundException($"WorldState with name '{name}' not found.");
         }
+
+        public List<WorldState> AllStates => new List<WorldState>(worldStates.Values);
     }
 }

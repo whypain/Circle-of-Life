@@ -7,12 +7,14 @@ namespace Simulation.GOAP
     public class Goal
     {
         public string Name { get; private set; }
-        public HashSet<WorldState> Preconditions { get; }
-        public WorldState DesiredEffect { get; private set; }
+        public Func<bool> Preconditions { get; private set; }
+        public Func<bool> DesiredEffect { get; private set; }
 
-        public bool IsComplete() => DesiredEffect.Evaluate();
-        public bool IsValid() => Preconditions.All(state => state.Evaluate());
-        public Goal(HashSet<WorldState> preconditions, WorldState desiredEffect)
+        public bool IsComplete => DesiredEffect.Invoke();
+        public bool CanAchieve => Preconditions == null || Preconditions.Invoke();
+
+
+        public Goal(Func<bool> preconditions, Func<bool> desiredEffect)
         {
             Preconditions = preconditions;
             DesiredEffect = desiredEffect;
@@ -24,17 +26,17 @@ namespace Simulation.GOAP
 
             public Builder(string name)
             {
-                goal = new Goal(new HashSet<WorldState>(), null);
+                goal = new Goal(null, null);
                 goal.Name = name;
             }
 
-            public Builder AddPrecondition(WorldState state)
+            public Builder AddPrecondition(Func<bool> condition)
             {
-                goal.Preconditions.Add(state);
+                goal.Preconditions = condition;
                 return this;
             }
 
-            public Builder SetDesiredEffect(WorldState effect)
+            public Builder SetDesiredEffect(Func<bool> effect)
             {
                 goal.DesiredEffect = effect;
                 return this;
