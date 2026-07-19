@@ -63,14 +63,32 @@ namespace Simulation.Creature
             }
             CurrGoal = goal;
             ActionPlan = plan;
+
+            // force reset current action
+            LastAction = CurrAction;
+            CurrAction = null;
         }
 
         public void Tick(float deltaTime)
         {
+            UpdateStats(deltaTime);
             UpdateTarget();
             UpdateWorldState();
 
             UpdateAction(deltaTime);
+        }
+
+        private void UpdateStats(float deltaTime)
+        {
+            hunger = Mathf.Clamp01(hunger + 0.01f * deltaTime);
+            thirst = Mathf.Clamp01(thirst + 0.015f * deltaTime);
+            stress = Mathf.Clamp01(stress + 0.005f * deltaTime);
+            danger = Mathf.Clamp01(danger + 0.02f * deltaTime);
+
+            Hunger = hunger;
+            Thirst = thirst;
+            Stress = stress;
+            Danger = danger;
         }
 
         private void UpdateAction(float deltaTime)
@@ -194,21 +212,21 @@ namespace Simulation.Creature
                     .WithPrecondition(WorldStates.Get("IsInDanger"), false)
                     .WithPrecondition(WorldStates.Get("IsHungry"), true)
                     .WithEffect(WorldStates.Get("IsHungry"), false)
-                    .WithStrategy(new DebugLogStrategy("Eating food..."))
+                    .WithStrategy(new GambleStrategy())
                     .WithCost(1f)
                     .Build(),
 
                 new AgentAction.Builder("Flee")
                     .WithPrecondition(WorldStates.Get("IsInDanger"), true)
                     .WithEffect(WorldStates.Get("IsInDanger"), false)
-                    .WithStrategy(new DebugLogStrategy("Fleeing from predator..."))
+                    .WithStrategy(new GambleStrategy())
                     .WithCost(2f)
                     .Build(),
 
                 new AgentAction.Builder("ApproachTarget")
                     .WithPrecondition(WorldStates.Get("HasTarget"), true)
                     .WithEffect(WorldStates.Get("IsNearTarget"), true)
-                    .WithStrategy(new DebugLogStrategy("Approaching target..."))
+                    .WithStrategy(new GambleStrategy())
                     .WithCost(1f)
                     .Build(),
 
@@ -216,7 +234,7 @@ namespace Simulation.Creature
                     .WithPrecondition(WorldStates.Get("IsThirsty"), true)
                     .WithPrecondition(WorldStates.Get("IsNearTarget"), true)
                     .WithEffect(WorldStates.Get("IsThirsty"), false)
-                    .WithStrategy(new DebugLogStrategy("Drinking water..."))
+                    .WithStrategy(new GambleStrategy())
                     .WithCost(1f)
                     .Build(),
 
@@ -224,27 +242,27 @@ namespace Simulation.Creature
                     .WithPrecondition(WorldStates.Get("IsStressed"), true)
                     .WithPrecondition(WorldStates.Get("IsInDanger"), false)
                     .WithEffect(WorldStates.Get("IsStressed"), false)
-                    .WithStrategy(new DebugLogStrategy("Resting..."))
+                    .WithStrategy(new GambleStrategy())
                     .WithCost(1f)
                     .Build(),
 
                 new AgentAction.Builder("SearchForTarget")
                     .WithPrecondition(WorldStates.Get("HasTarget"), false)
                     .WithEffect(WorldStates.Get("HasTarget"), true)
-                    .WithStrategy(new DebugLogStrategy("Searching for target..."))
+                    .WithStrategy(new GambleStrategy())
                     .WithCost(1f)
                     .Build(),
 
                 new AgentAction.Builder("Wander")
                     .WithPrecondition(WorldStates.Get("IsInDanger"), false)
                     .WithEffect(WorldStates.Get("Nothing"), false)
-                    .WithStrategy(new DebugLogStrategy("Wandering..."))
+                    .WithStrategy(new GambleStrategy())
                     .WithCost(0.5f)
                     .Build(),
 
                 new AgentAction.Builder("LookAround")
                     .WithEffect(WorldStates.Get("Nothing"), false)
-                    .WithStrategy(new DebugLogStrategy("Looking around..."))
+                    .WithStrategy(new GambleStrategy())
                     .WithCost(0.5f)
                     .Build(),
             };

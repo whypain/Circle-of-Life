@@ -71,7 +71,6 @@ namespace Simulation.Creature
                 if (actionPlan.Count > 0)
                 {
                     agent.SetCurrentGoal(potentialGoal, actionPlan);
-                    Debug.Log($"Animal {agent.GetType().Name} has a new goal: {potentialGoal.Name} with action plan: {string.Join(", ", actionPlan.Select(a => a.Name))}");
                     return;
                 }
             }
@@ -97,15 +96,12 @@ namespace Simulation.Creature
 
         private ActionNode PlanRecursive(ActionNode parentNode, Condition missingCondition, HashSet<AgentAction> availableActions)
         {
-            Debug.Log($"Finding action for desired effect: {missingCondition.Name} = {missingCondition.Expected}");
-
             HashSet<AgentAction> actions = GetActionSatisfying(missingCondition, availableActions);
             foreach (var action in actions)
             {
                 ActionNode newNode = new ActionNode(action, parentNode);
                 if (action.CanPerform)
                 {
-                    Debug.Log($"Action {action.Name} can be performed to satisfy {missingCondition.Name}");
                     return newNode;
                 }
                 else
