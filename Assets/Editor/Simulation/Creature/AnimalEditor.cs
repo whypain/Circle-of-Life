@@ -32,19 +32,13 @@ namespace Editor.Simulation.Creature
             }
 
             EditorGUILayout.Space();
-            if (animal.CurrGoal != null)
+            if (animal.CurrGoal != null && animal.ActionPlan != null && animal.CurrAction != null)
             {
-                EditorGUILayout.LabelField($"Current Goal: {animal.CurrGoal.Name}", EditorStyles.largeLabel);
+                EditorGUILayout.LabelField($"Current Goal: {animal.CurrGoal.Name} ({animal.ActionPlan.Count + 1} actions remaining)", EditorStyles.largeLabel);
+                EditorGUILayout.LabelField($"{animal.CurrAction.Name} (Current Action)", EditorStyles.boldLabel);
                 foreach (var action in animal.ActionPlan)
                 {
-                    if (action == animal.CurrAction)
-                    {
-                        EditorGUILayout.LabelField($"{action.Name} (Current Action)", EditorStyles.boldLabel);
-                    }
-                    else
-                    {
-                        EditorGUILayout.LabelField(action.Name);
-                    }
+                    EditorGUILayout.LabelField(action.Name);
                 }
             }
             else
