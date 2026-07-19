@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace Simulation.GOAP
 {
@@ -14,6 +13,20 @@ namespace Simulation.GOAP
             Name = name;
             Evaluate = evaluate;
         }
+
+        public override bool Equals(object obj)
+        {
+            if (obj is WorldState other)
+            {
+                return Name == other.Name;
+            }
+            return false;
+        }
+
+        public override int GetHashCode()
+        {
+            return Name.GetHashCode();
+        }
     }
 
     public class WorldStateFactory
@@ -23,12 +36,6 @@ namespace Simulation.GOAP
         public void Add(string name, Func<bool> evaluate)
         {
             var state = new WorldState(name, evaluate);
-            worldStates[name] = state;
-        }
-
-        public void AddIsInRangeState(string name, Vector3 origin, Vector3 position, float range)
-        {
-            var state = new WorldState(name, () => Vector3.Distance(origin, position) < range);
             worldStates[name] = state;
         }
 

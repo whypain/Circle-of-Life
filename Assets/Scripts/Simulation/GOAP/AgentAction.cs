@@ -1,21 +1,53 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Simulation.GOAP
 {
+    public class Belief
+    {
+        public string Name;
+        public WorldState State { get; private set; }
+        public bool Expected { get; private set; }
+        public bool IsSatisfied => State.Evaluate() == Expected;
+
+        public Belief(WorldState state, bool expected)
+        {
+            State = state;
+            Expected = expected;
+            Name = state.Name;
+        }
+
+        public override bool Equals(object obj)
+        {
+            if (obj is Belief other)
+            {
+                return State.Equals(other.State) && Expected == other.Expected;
+            }
+            return false;
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(State, Expected);
+        }
+    }
+
     public class AgentAction
     {
         public string Name { get; private set; }
-        public bool CanPerform => precondition == null || precondition.Invoke();
-        public bool IsCompleted => effect == null || effect.Invoke();
+        public Dictionary<string, Belief> Precondition { get; private set; }
+        public Belief Effect { get; private set; }
+        public float Cost;
+        public bool CanPerform => Precondition == null || Precondition.Values.All(p => p.IsSatisfied);
+        public bool IsCompleted => Effect.IsSatisfied;
 
-        private Func<bool> precondition;
-        private Func<bool> effect;
         private IActionStrategy strategy;
 
-        public AgentAction(Func<bool> precondition, Func<bool> effect)
+        public AgentAction()
         {
-            this.precondition = precondition;
-            this.effect = effect;
+            this.Precondition = new Dictionary<string, Belief>();
+            this.Effect = null;
         }
 
         public void Initialize(IAgent agent) => strategy?.Initialize(agent); 
@@ -29,25 +61,31 @@ namespace Simulation.GOAP
 
             public Builder(string name)
             {
-                action = new AgentAction(null, null);
+                action = new AgentAction();
                 action.Name = name;
             }
 
             public Builder WithPrecondition(WorldState state, bool expected)
             {
-                action.precondition += () => state.Evaluate() == expected;
+                action.Precondition.TryAdd(state.Name, new Belief(state, expected));
                 return this;
             }
 
             public Builder WithEffect(WorldState state, bool expected)
             {
-                action.effect += () => state.Evaluate() == expected;
+                action.Effect = new Belief(state, expected);
                 return this;
             }
 
             public Builder WithStrategy(IActionStrategy strategy)
             {
                 action.strategy = strategy;
+                return this;
+            }
+
+            public Builder WithCost(float cost)
+            {
+                action.Cost = cost;
                 return this;
             }
 

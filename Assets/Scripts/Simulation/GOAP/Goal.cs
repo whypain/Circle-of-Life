@@ -7,17 +7,18 @@ namespace Simulation.GOAP
     public class Goal
     {
         public string Name { get; private set; }
-        public Func<bool> Preconditions { get; private set; }
-        public Func<bool> DesiredEffect { get; private set; }
+        public float Priority { get; set; } = 0;
+        public Dictionary<string, Belief> Preconditions { get; private set; }
+        public Belief DesiredEffect { get; private set; }
+        public bool Expected { get; private set; }
 
-        public bool IsComplete => DesiredEffect.Invoke();
-        public bool CanAchieve => Preconditions == null || Preconditions.Invoke();
+        public bool IsComplete => DesiredEffect.IsSatisfied;
+        public bool CanAchieve => Preconditions == null || Preconditions.Values.All(p => p.IsSatisfied);
 
-
-        public Goal(Func<bool> preconditions, Func<bool> desiredEffect)
+        public Goal()
         {
-            Preconditions = preconditions;
-            DesiredEffect = desiredEffect;
+            Preconditions = new Dictionary<string, Belief>();
+            DesiredEffect = null;
         }
 
         public class Builder
@@ -26,19 +27,25 @@ namespace Simulation.GOAP
 
             public Builder(string name)
             {
-                goal = new Goal(null, null);
+                goal = new Goal();
                 goal.Name = name;
             }
 
-            public Builder AddPrecondition(Func<bool> condition)
+            public Builder AddPrecondition(WorldState state, bool expected)
             {
-                goal.Preconditions = condition;
+                goal.Preconditions.TryAdd(state.Name, new Belief(state, expected));
                 return this;
             }
 
-            public Builder SetDesiredEffect(Func<bool> effect)
+            public Builder SetDesiredEffect(WorldState effect, bool expected)
             {
-                goal.DesiredEffect = effect;
+                goal.DesiredEffect = new Belief(effect, expected);
+                return this;
+            }
+
+            public Builder SetPriority(int priority)
+            {
+                goal.Priority = priority;
                 return this;
             }
 
